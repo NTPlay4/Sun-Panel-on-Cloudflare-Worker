@@ -69,6 +69,9 @@
       "leftRightMargin": "Margins on both sides",
       "mask": "Mask",
       "maxWidth": "Max width",
+      "netModeChangeAuto": "Automatic LAN/WAN selection",
+      "netModeChangeAutoMaxPingMs": "Connectivity test timeout",
+      "netModeChangeAutoTip": "When an item has a LAN address, it is tested first; if unreachable within the timeout, the WAN address is used.",
       "netModeChangeButtonShow": "Network environment switching component",
       "resetWarnText": "Are you sure you want to reset these styles?",
       "searchBar": "Search bar component",
@@ -198,7 +201,9 @@
     "textColor": "Text color",
     "title": "Title",
     "unknownError": "Unknown error",
+    "upload": "Upload image",
     "uploadFail": "Upload failed",
+    "uploadSuccess": "Upload successful",
     "warning": "Warning"
   },
   "deskModule": {
@@ -312,7 +317,8 @@
     "getConfigFail": "Failed to load cloud configuration; using the locally cached one",
     "getListFail": "Failed to load panel data, please refresh and retry",
     "goToLogin": "Go to login",
-    "openLanUrl": "Open LAN URL"
+    "openLanUrl": "Open LAN URL",
+    "openWanUrl": "Open WAN URL"
   },
   "settingUserInfo": {
     "account": "Account",

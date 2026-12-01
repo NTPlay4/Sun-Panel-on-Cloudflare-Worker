@@ -198,6 +198,17 @@ function uploadCloud() {
   })
 }
 
+// Enabling auto selection hides the manual network switch (aligned with upstream v2.0.2)
+// 开启自动选择时隐藏手动内外网切换按钮 (对齐上游 v2.0.2)
+function handleNetModeChangeAutoChange(value: boolean) {
+  panelState.panelConfig.netModeChangeButtonShow = !value
+}
+
+function handleNetModeChangeAutoMaxPingMsChange(value: number | null) {
+  if (value !== null && value < 100)
+    panelState.panelConfig.netModeChangeAutoMaxPingMs = 100
+}
+
 // Manual save: run immediately instead of waiting for the debounce, still merging with an in-flight auto save
 // 手动保存: 立即执行而不等防抖, 同时与进行中的自动保存合并, 避免重复提交
 function saveNow() {
@@ -348,8 +359,8 @@ function resetPanelConfig() {
       </div>
     </NCard>
 
-    <!-- Network environment switching component (aligned with upstream v1.8.1; no auto-select) -->
-    <!-- 网络环境切换组件 (对齐上游 v1.8.1; 不含自动选择) -->
+    <!-- Network environment (aligned with upstream v2.0.2) -->
+    <!-- 网络环境 (对齐上游 v2.0.2) -->
     <NCard style="border-radius:10px" class="mt-[10px]" size="small">
       <template #header>
         <div class="text-slate-500 font-bold">
@@ -358,8 +369,34 @@ function resetPanelConfig() {
       </template>
       <div class="flex flex-col gap-2">
         <div class="flex items-center">
+          <span class="mr-[10px]">{{ $t('apps.baseSettings.netModeChangeAuto') }}</span>
+          <NSwitch
+            :value="panelState.panelConfig.netModeChangeAuto"
+            size="small"
+            @update:value="handleNetModeChangeAutoChange"
+          />
+          <span class="ml-2 text-xs text-slate-400" :title="t('apps.baseSettings.netModeChangeAutoTip')">
+            {{ $t('apps.baseSettings.netModeChangeAutoTip') }}
+          </span>
+        </div>
+
+        <div v-if="panelState.panelConfig.netModeChangeAuto" class="flex items-center">
+          <span class="mr-[10px]">{{ `${$t('apps.baseSettings.netModeChangeAutoMaxPingMs')} (ms)` }}</span>
+          <NInputNumber
+            v-model:value="panelState.panelConfig.netModeChangeAutoMaxPingMs"
+            :min="100" :max="2000" :step="100"
+            size="small" :style="{ width: '100px' }" placeholder="200"
+            @update:value="handleNetModeChangeAutoMaxPingMsChange"
+          />
+        </div>
+
+        <div class="flex items-center">
           <span class="mr-[10px]">{{ $t('common.show') }}</span>
-          <NSwitch v-model:value="panelState.panelConfig.netModeChangeButtonShow" size="small" />
+          <NSwitch
+            v-model:value="panelState.panelConfig.netModeChangeButtonShow"
+            size="small"
+            :disabled="panelState.panelConfig.netModeChangeAuto"
+          />
         </div>
       </div>
     </NCard>

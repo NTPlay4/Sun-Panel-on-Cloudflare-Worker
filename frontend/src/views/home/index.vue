@@ -12,6 +12,7 @@ import { getListWithItems as getGroupListWithItems } from '@/api/panel/itemIconG
 
 import { setTitle, updateLocalUserInfo } from '@/utils/cmn'
 import { buildItemGroupViews } from '@/utils/panelFilter'
+import { getItemUrl } from '@/utils/network'
 import { useAuthStore, usePanelState } from '@/store'
 import { PanelPanelConfigStyleEnum, PanelStateNetworkModeEnum } from '@/enums'
 import { VisitMode } from '@/enums/auth'
@@ -45,6 +46,9 @@ const dropdownMenuX = ref(0)
 const dropdownMenuY = ref(0)
 const dropdownShow = ref(false)
 const currentRightSelectItem = ref<Panel.ItemInfo | null>(null)
+// Resolved default URL for the open context menu (auto selection resolves asynchronously)
+// 当前右键菜单已解析好的默认地址 (自动选择时异步解析)
+const currentMenuResolvedUrl = ref('')
 const currentAddItenIconGroupId = ref<number | undefined>()
 
 const settingModalShow = ref(false)
@@ -125,7 +129,7 @@ function openPage(openMethod: number, url: string, title?: string) {
   }
 }
 
-function handleItemClick(group: ItemGroup, item: Panel.ItemInfo) {
+async function handleItemClick(group: ItemGroup, item: Panel.ItemInfo) {
   // Clicking an item in sort mode means editing that item
   // 排序模式下点击项目 = 编辑该项目
   if (group.sortStatus) {
@@ -133,14 +137,12 @@ function handleItemClick(group: ItemGroup, item: Panel.ItemInfo) {
     return
   }
 
-  // In LAN mode lanUrl wins, but it may be empty/unset (the DB column can be null), so falling back to url is
-  // mandatory — otherwise jumpUrl is undefined and the browser navigates to /undefined.
+  // Resolve the address through the shared helper (auto selection probes the LAN address, manual mode picks by
+  // networkMode). A missing LAN address falls back to url, so jumpUrl is never undefined.
   //
-  // 内网模式下优先 lanUrl, 但 lanUrl 可能为空/未设置 (DB 列可为 null), 必须回退到 url,
-  // 否则 jumpUrl 是 undefined, 会跳到 /undefined
-  const preferLan = panelState.networkMode === PanelStateNetworkModeEnum.lan
-  const jumpUrl = (preferLan ? (item.lanUrl || item.url) : (item.url || item.lanUrl)) || ''
-
+  // 统一走地址解析 (自动选择会探测内网地址, 手动模式按 networkMode 取); 没有内网地址时回退 url,
+  // 保证 jumpUrl 不会是 undefined。
+  const jumpUrl = await getItemUrl(item)
   openPage(item.openMethod, jumpUrl, item.title)
 }
 
@@ -218,6 +220,13 @@ function handleContextMenu(e: MouseEvent, group: ItemGroup, item: Panel.ItemInfo
 
   e.preventDefault()
   currentRightSelectItem.value = item
+  // Resolve once when the menu opens; auto selection may probe the LAN URL asynchronously.
+  // 打开菜单时先解析一次地址: 自动选择模式下会异步探测内网地址。
+  currentMenuResolvedUrl.value = ''
+  getItemUrl(item).then((url) => {
+    if (currentRightSelectItem.value === item)
+      currentMenuResolvedUrl.value = url
+  })
   dropdownShow.value = false
   nextTick().then(() => {
     dropdownShow.value = true
@@ -339,10 +348,10 @@ function renderOpenUrlSection(url: string, labelText: string, tooltipText: strin
 
 function getDropdownMenuOptions(): DropdownMixedOption[] {
   const target = currentRightSelectItem.value
-  // Same as handleItemClick: fall back step by step when the candidate URL is empty, so window.open(undefined) never happens
-  // 同 handleItemClick: 候选地址为空时逐级回退, 避免 window.open(undefined)
+  // Default uses the pre-resolved URL; until the async probe finishes, fall back step by step to avoid /undefined.
+  // 默认地址用预先解析好的 URL; 异步探测未完成前逐级回退, 避免 /undefined。
   const preferLan = panelState.networkMode === PanelStateNetworkModeEnum.lan
-  const jumpUrl = (preferLan ? (target?.lanUrl || target?.url) : (target?.url || target?.lanUrl)) || ''
+  const jumpUrl = currentMenuResolvedUrl.value || ((preferLan ? (target?.lanUrl || target?.url) : (target?.url || target?.lanUrl)) || '')
 
   const dropdownMenuOptions: DropdownMixedOption[] = [
     {
@@ -352,13 +361,25 @@ function getDropdownMenuOptions(): DropdownMixedOption[] {
     },
   ]
 
-  // The LAN section only appears in WAN mode: in LAN mode the LAN address already is the default one
-  // 内网区块只在公网模式出现: 局域网模式下内网地址本身就是默认地址
-  if (target?.lanUrl && panelState.networkMode === PanelStateNetworkModeEnum.wan) {
+  // Show the alternative address explicitly, aligned with upstream v2.0.2:
+  // - WAN mode (or auto selection) -> offer the LAN address
+  // - LAN mode -> offer the WAN address
+  // 显式提供另一个地址 (对齐上游 v2.0.2):
+  // - 公网模式 (含自动选择) -> 提供内网地址
+  // - 内网模式 -> 提供外网地址
+  if (target?.lanUrl && panelState.networkMode !== PanelStateNetworkModeEnum.lan) {
     dropdownMenuOptions.push({
       type: 'render',
       key: 'openLanUrl',
       render: () => renderOpenUrlSection(target.lanUrl as string, t('panelHome.openLanUrl'), openMethodLabel(target?.openMethod ?? 2)),
+    })
+  }
+
+  if (target?.url && panelState.networkMode === PanelStateNetworkModeEnum.lan) {
+    dropdownMenuOptions.push({
+      type: 'render',
+      key: 'openWanUrl',
+      render: () => renderOpenUrlSection(target.url as string, t('panelHome.openWanUrl'), openMethodLabel(target?.openMethod ?? 2)),
     })
   }
 
@@ -701,7 +722,7 @@ function handleAddItem(group?: Pick<ItemGroup, 'id' | 'title'>) {
         <!-- Network-mode switch button group -->
         <!-- 网络模式切换按钮组 -->
         <NButton
-          v-if="panelState.networkMode === PanelStateNetworkModeEnum.lan && panelState.panelConfig.netModeChangeButtonShow" color="#2a2a2a6b"
+          v-if="panelState.networkMode === PanelStateNetworkModeEnum.lan && panelState.panelConfig.netModeChangeButtonShow && !panelState.panelConfig.netModeChangeAuto" color="#2a2a2a6b"
           :title="t('panelHome.changeToWanModel')" @click="handleChangeNetwork(PanelStateNetworkModeEnum.wan)"
         >
           <template #icon>
@@ -710,7 +731,7 @@ function handleAddItem(group?: Pick<ItemGroup, 'id' | 'title'>) {
         </NButton>
 
         <NButton
-          v-if="panelState.networkMode === PanelStateNetworkModeEnum.wan && panelState.panelConfig.netModeChangeButtonShow" color="#2a2a2a6b"
+          v-if="panelState.networkMode === PanelStateNetworkModeEnum.wan && panelState.panelConfig.netModeChangeButtonShow && !panelState.panelConfig.netModeChangeAuto" color="#2a2a2a6b"
           :title="t('panelHome.changeToLanModel')" @click="handleChangeNetwork(PanelStateNetworkModeEnum.lan)"
         >
           <template #icon>

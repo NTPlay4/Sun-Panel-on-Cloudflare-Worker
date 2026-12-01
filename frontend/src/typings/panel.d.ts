@@ -93,6 +93,10 @@ declare namespace Panel {
         marginX?:number
         footerHtml?:string
         netModeChangeButtonShow?:boolean
+        // Automatic LAN/WAN selection (aligned with upstream v2.0.2)
+        // 自动选择内外网 (对齐上游 v2.0.2)
+        netModeChangeAuto?:boolean
+        netModeChangeAutoMaxPingMs?:number
     }
 
     interface userConfig{

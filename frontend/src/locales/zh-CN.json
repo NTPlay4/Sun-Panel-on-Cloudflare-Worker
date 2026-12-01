@@ -69,6 +69,9 @@
       "leftRightMargin": "两侧边距",
       "mask": "遮罩",
       "maxWidth": "最大宽度",
+      "netModeChangeAuto": "自动选择内外网",
+      "netModeChangeAutoMaxPingMs": "连通测试延迟时间",
+      "netModeChangeAutoTip": "项目设置了内网地址时，会优先测试内网地址；在设定延迟内不通则使用外网地址。",
       "netModeChangeButtonShow": "网络环境切换组件",
       "resetWarnText": "确定要重置这些样式吗？",
       "searchBar": "搜索栏组件",
@@ -198,7 +201,9 @@
     "textColor": "文字颜色",
     "title": "标题",
     "unknownError": "未知错误",
+    "upload": "上传图片",
     "uploadFail": "上传失败",
+    "uploadSuccess": "上传成功",
     "warning": "警告"
   },
   "deskModule": {
@@ -312,7 +317,8 @@
     "getConfigFail": "云端配置获取失败，已使用本地缓存的配置",
     "getListFail": "面板数据获取失败，请刷新重试",
     "goToLogin": "前往登录",
-    "openLanUrl": "打开内网地址"
+    "openLanUrl": "打开内网地址",
+    "openWanUrl": "打开外网地址"
   },
   "settingUserInfo": {
     "account": "账号",

@@ -37,6 +37,10 @@ export function defaultStatePanelConfig(): Panel.panelConfig {
     marginX: 5,
     footerHtml: defaultFooterHtml,
     netModeChangeButtonShow: true,
+    // Automatic LAN/WAN selection (aligned with upstream v2.0.2)
+    // 自动选择内外网 (对齐上游 v2.0.2)
+    netModeChangeAuto: false,
+    netModeChangeAutoMaxPingMs: 200,
   }
 }
 

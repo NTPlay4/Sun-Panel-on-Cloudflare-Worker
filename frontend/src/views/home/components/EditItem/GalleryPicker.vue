@@ -1,8 +1,12 @@
 <script setup lang="ts">
-import { NButton, NCard, NEllipsis, NEmpty, NFlex, NImage, NInput, NModal, NSpin, useMessage } from 'naive-ui'
+import type { UploadFileInfo } from 'naive-ui'
+import { NButton, NCard, NEllipsis, NEmpty, NImage, NInput, NModal, NSpin, NUpload, useMessage } from 'naive-ui'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { getList } from '@/api/system/file'
 import { reportThrownError } from '@/utils/request/apiMessage'
+import { SvgIcon } from '@/components/common'
+import { useAuthStore } from '@/store'
+import { t } from '@/locales'
 
 interface Props {
   visible: boolean
@@ -18,6 +22,8 @@ interface Emit {
 
 const PAGE_SIZE = 30
 const ALLOW_IMAGE_EXTS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'ico'])
+const authStore = useAuthStore()
+const uploadAction = `${import.meta.env.VITE_GLOB_API_URL || '/api'}/file/uploadImg`
 
 // Infers the extension from ext / src / the file name (compatible with older APIs that did not return ext)
 // 从 ext / src / 文件名推断扩展名 (兼容旧版接口未返回 ext 的情况)
@@ -137,14 +143,54 @@ function handleConfirm() {
   emit('selected', selectedFile.value)
   show.value = false
 }
+
+// Upload from inside the gallery dialog, then refresh the list so the new image can be selected immediately.
+// 在图库弹窗内直接上传, 完成后刷新列表, 新图片可立即选中。
+function handleUploadFinish({ file, event }: { file: UploadFileInfo; event?: ProgressEvent }) {
+  try {
+    const res = JSON.parse((event?.target as XMLHttpRequest).response)
+    if (res.code === 0 && res.data?.imageUrl) {
+      ms.success(t('common.uploadSuccess'))
+      fetchList().then(() => {
+        selectedFile.value = imageList.value.find(item => item.src === res.data.imageUrl) ?? null
+      })
+    }
+    else {
+      ms.error(t('common.uploadFail'))
+    }
+  }
+  catch {
+    ms.error(t('common.uploadFail'))
+  }
+  return file
+}
+
+function handleUploadError() {
+  ms.error(t('common.uploadFail'))
+}
 </script>
 
 <template>
   <NModal v-model:show="show" preset="card" size="small" style="width: 600px;border-radius: 1rem;">
     <template #header>
-      <NFlex align="center">
+      <div class="flex items-center justify-between gap-2">
         <NInput v-model:value="keyword" size="small" clearable :placeholder="$t('common.keyword')" />
-      </NFlex>
+        <NUpload
+          :action="uploadAction"
+          :show-file-list="false"
+          name="imgfile"
+          :headers="authStore.token ? { token: authStore.token } : {}"
+          @finish="handleUploadFinish"
+          @error="handleUploadError"
+        >
+          <NButton size="small" type="primary">
+            <template #icon>
+              <SvgIcon icon="tabler:file-upload" />
+            </template>
+            {{ $t('common.upload') }}
+          </NButton>
+        </NUpload>
+      </div>
     </template>
 
     <div class="h-[500px] overflow-auto" @scroll="handleScroll">
