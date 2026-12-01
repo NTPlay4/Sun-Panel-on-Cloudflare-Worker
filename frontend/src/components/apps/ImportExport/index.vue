@@ -89,6 +89,7 @@ async function importIcons(): Promise<boolean> {
               lanUrl: iconElement.lanUrl,
               description: iconElement.description,
               openMethod: iconElement.openMethod,
+              cardSize: iconElement.cardSize,
               itemIconGroupId: groupId,
               // Files exported by older versions have no onlyName field, which stays an empty string (the same as creating an item)
               // 旧版本导出的文件没有 onlyName 字段, 此时为空串 (与新建项目一致)

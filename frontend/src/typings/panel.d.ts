@@ -16,6 +16,9 @@ declare namespace Panel {
         // Unique identifier: used with custom CSS/JS to style the card
         // 唯一标识: 配合自定义 CSS/JS 美化卡片
         onlyName?: string
+        // Card size (upstream v2.0.2 cardSize): 1 = 1x1, 2 = 1x2, 3 = 2x2
+        // 卡片尺寸 (上游 v2.0.2 cardSize): 1=1x1, 2=1x2, 3=2x2
+        cardSize?: number
     }
 
     interface ItemIconGroup extends Common.InfoBase {

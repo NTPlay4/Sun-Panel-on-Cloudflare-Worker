@@ -29,6 +29,7 @@ interface ItemIconBody {
   sort?: number
   itemIconGroupId?: number
   onlyName?: string
+  cardSize?: number
 }
 
 export interface IconRow {
@@ -42,6 +43,7 @@ export interface IconRow {
   sort: number
   item_icon_group_id: number
   only_name: string
+  card_size?: number
   created_at: string
   updated_at: string
   createTime: string
@@ -71,6 +73,7 @@ export function mapIcon(row: IconRow) {
     sort: row.sort,
     itemIconGroupId: row.item_icon_group_id,
     onlyName: row.only_name ?? '',
+    cardSize: normalizeCardSize(row.card_size),
     createTime: row.createTime || row.created_at,
     updateTime: row.updateTime || row.updated_at,
   }
@@ -120,6 +123,14 @@ function sanitizeOnlyName(raw: unknown): string {
 }
 
 /**
+ * Card size is 1 (1x1), 2 (1x2) or 3 (2x2); anything else falls back to 1.
+ * 卡片尺寸只允许 1(1x1) / 2(1x2) / 3(2x2), 其余一律回退 1。
+ */
+function normalizeCardSize(raw: unknown): number {
+  return raw === 2 || raw === 3 ? raw : 1
+}
+
+/**
  * Set of identifiers already taken (soft-deleted rows do not count, matching the per-item edit check)
  *
  * 已占用的唯一标识集合 (软删的不算, 与单条 edit 的判定一致)
@@ -149,6 +160,7 @@ app.post('/itemIcon/edit', bodyLimit(REQUEST_BODY_LIMIT.small), authMiddleware()
   const description = body.description ?? ''
   const openMethod = body.openMethod ?? 0
   const onlyName = sanitizeOnlyName(body.onlyName)
+  const cardSize = normalizeCardSize(body.cardSize)
 
   // Uniqueness check for the identifier (aligned with upstream's onlyNameExisted)
   // 唯一标识占用校验 (对齐上游 onlyNameExisted)
@@ -162,8 +174,8 @@ app.post('/itemIcon/edit', bodyLimit(REQUEST_BODY_LIMIT.small), authMiddleware()
   }
 
   if (body.id) {
-    const updateFields = ['icon_json = ?', 'title = ?', 'url = ?', 'lan_url = ?', 'description = ?', 'open_method = ?', 'item_icon_group_id = ?', 'only_name = ?']
-    const values: unknown[] = [iconJson, title, url, lanUrl, description, openMethod, body.itemIconGroupId, onlyName]
+    const updateFields = ['icon_json = ?', 'title = ?', 'url = ?', 'lan_url = ?', 'description = ?', 'open_method = ?', 'item_icon_group_id = ?', 'only_name = ?', 'card_size = ?']
+    const values: unknown[] = [iconJson, title, url, lanUrl, description, openMethod, body.itemIconGroupId, onlyName, cardSize]
     if (typeof body.sort === 'number') {
       updateFields.push('sort = ?')
       values.push(body.sort)
@@ -177,10 +189,10 @@ app.post('/itemIcon/edit', bodyLimit(REQUEST_BODY_LIMIT.small), authMiddleware()
   else {
     const result = await db
       .prepare(
-        'INSERT INTO item_icon (icon_json, title, url, lan_url, description, open_method, sort, item_icon_group_id, only_name) '
-        + 'VALUES (?, ?, ?, ?, ?, ?, 9999, ?, ?)',
+        'INSERT INTO item_icon (icon_json, title, url, lan_url, description, open_method, sort, item_icon_group_id, only_name, card_size) '
+        + 'VALUES (?, ?, ?, ?, ?, ?, 9999, ?, ?, ?)',
       )
-      .bind(iconJson, title, url, lanUrl, description, openMethod, body.itemIconGroupId, onlyName)
+      .bind(iconJson, title, url, lanUrl, description, openMethod, body.itemIconGroupId, onlyName, cardSize)
       .run()
     body.id = Number(result.meta.last_row_id)
   }
@@ -232,10 +244,10 @@ app.post('/itemIcon/addMultiple', bodyLimit(REQUEST_BODY_LIMIT.large), authMiddl
     const sort = typeof item.sort === 'number' && Number.isFinite(item.sort) ? item.sort : 9999
     return db
       .prepare(
-        'INSERT INTO item_icon (icon_json, title, url, lan_url, description, open_method, sort, item_icon_group_id, only_name) '
-        + 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO item_icon (icon_json, title, url, lan_url, description, open_method, sort, item_icon_group_id, only_name, card_size) '
+        + 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       )
-      .bind(iconJson, item.title ?? '', item.url ?? '', item.lanUrl ?? '', item.description ?? '', item.openMethod ?? 0, sort, item.itemIconGroupId, item.onlyName ?? '')
+      .bind(iconJson, item.title ?? '', item.url ?? '', item.lanUrl ?? '', item.description ?? '', item.openMethod ?? 0, sort, item.itemIconGroupId, item.onlyName ?? '', normalizeCardSize(item.cardSize))
   })
   await db.batch(stmts)
 

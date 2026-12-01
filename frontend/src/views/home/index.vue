@@ -303,6 +303,15 @@ function renderMenuIcon(icon: string) {
 }
 
 /**
+ * Grid span for a card: 1 = 1x1, 2 = 1x2 (two columns wide), 3 = 2x2 (two columns/two rows).
+ * 卡片网格占位: 1=1x1, 2=1x2 (占两列), 3=2x2 (占两列两行)。
+ */
+function cardSizeClass(item: Panel.ItemInfo): string {
+  const size = (item.cardSize === 2 || item.cardSize === 3) ? item.cardSize : 1
+  return `card-size-${size}`
+}
+
+/**
  * One "open address" section of the context menu (aligned with upstream v1.8.1):
  * a label line (opens with the item's default open method, tooltip shows that method)
  * above a row of three tiny icon buttons that force a specific open method.
@@ -617,7 +626,7 @@ function handleAddItem(group?: Pick<ItemGroup, 'id' | 'title'>) {
                   filter=".not-drag"
                   :disabled="!view.group.sortStatus"
                 >
-                  <div v-for="item, index in view.items" :key="item.id ?? index" :title="item.description" :data-only-name="item.onlyName || undefined" @contextmenu="(e) => handleContextMenu(e, view.group, item)">
+                  <div v-for="item, index in view.items" :key="item.id ?? index" :title="item.description" :data-only-name="item.onlyName || undefined" :class="cardSizeClass(item)" @contextmenu="(e) => handleContextMenu(e, view.group, item)">
                     <AppIcon
                       :class="view.group.sortStatus ? 'cursor-move' : 'cursor-pointer'"
                       :item-info="item"
@@ -655,7 +664,7 @@ function handleAddItem(group?: Pick<ItemGroup, 'id' | 'title'>) {
                   filter=".not-drag"
                   :disabled="!view.group.sortStatus"
                 >
-                  <div v-for="item, index in view.items" :key="item.id ?? index" :title="item.description" :data-only-name="item.onlyName || undefined" @contextmenu="(e) => handleContextMenu(e, view.group, item)">
+                  <div v-for="item, index in view.items" :key="item.id ?? index" :title="item.description" :data-only-name="item.onlyName || undefined" :class="cardSizeClass(item)" @contextmenu="(e) => handleContextMenu(e, view.group, item)">
                     <AppIcon
                       :class="view.group.sortStatus ? 'cursor-move' : 'cursor-pointer'"
                       :item-info="item"
@@ -894,6 +903,17 @@ html {
   grid-template-columns: repeat(auto-fill, minmax(75px, 1fr));
   gap: 18px;
 
+}
+
+/* Card size (upstream v2.0.2 cardSize): 1 = 1x1, 2 = 1x2, 3 = 2x2 */
+/* 卡片尺寸 (上游 v2.0.2 cardSize): 1=1x1, 2=1x2, 3=2x2 */
+.card-size-2 {
+  grid-column: span 2;
+}
+
+.card-size-3 {
+  grid-column: span 2;
+  grid-row: span 2;
 }
 
 @media (max-width: 500px) {

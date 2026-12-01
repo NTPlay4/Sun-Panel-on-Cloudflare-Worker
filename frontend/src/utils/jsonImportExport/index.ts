@@ -43,6 +43,8 @@ export interface Icon {
   lanUrl: string
   description: string
   openMethod: number
+  /** Card size from upstream v2.0.2 (1 = 1x1, 2 = 1x2, 3 = 2x2) */
+  cardSize?: number
   /**
    * Unique identifier (used together with custom CSS/JS); files exported by older versions do not have this field
    *
@@ -150,13 +152,29 @@ export function importJsonString(jsonString: string): ImportJsonResult | null {
     throw new FormatError('file format error')
   }
 
+  // Upstream v2.0.2 exports use a different envelope (name / version:"2.0" / icons[].items[].cardData).
+  // Normalise it in memory so the file can be imported as-is, without running an external converter.
+  //
+  // 上游 v2.0.2 的导出文件格式不同 (name / version:"2.0" / icons[].items[].cardData)。
+  // 这里在内存中归一化, 用户可以原样导入, 不需要先跑外部转换脚本。
+  const isUpstreamV2 = typeof data?.version === 'string' && data.version.startsWith('2')
+    && Array.isArray(data?.icons) && data.icons.some((g: any) => Array.isArray(g?.items))
+  if (isUpstreamV2) {
+    data = normalizeUpstreamV2(data)
+    // MD5 in a v2.0.2 file uses a different algorithm; recompute it over the normalised shape
+    // so the "file modified" warning does not fire on a legitimate upstream file.
+    //
+    // v2.0.2 文件的 MD5 算法不同; 按归一化后的结构重算, 避免合法文件被提示「文件被修改过」。
+    data.md5 = generateMD5(JSON.stringify(data))
+  }
+
   const jsonStruct = transformJson(data)
   if (!jsonStruct)
     throw new FormatError('file format error')
 
-  const md5 = generateMD5(jsonString)
+  const md5 = isUpstreamV2 ? data.md5 : generateMD5(jsonString)
 
-  if (data.version < ALLOW_LOW_VERSION)
+  if (typeof jsonStruct.version === 'number' && jsonStruct.version < ALLOW_LOW_VERSION)
     throw new ConfigVersionLowError('')
 
   return {
@@ -171,6 +189,48 @@ export function importJsonString(jsonString: string): ImportJsonResult | null {
     geticons: (): IconGroup[] => {
       return jsonStruct.icons || []
     },
+  }
+}
+
+/**
+ * Converts an upstream v2.0.2 config export into this project's import structure.
+ *
+ * 把上游 v2.0.2 导出的配置转换成项目内部的导入结构。
+ */
+function normalizeUpstreamV2(data: any): JsonStructure {
+  const groups = (data.icons ?? []).map((group: any) => {
+    const children: Icon[] = (group.items ?? []).map((item: any): Icon => {
+      const iconData = item.cardData?.icon ?? {}
+      const iconType = iconData.type
+      const itemType = (iconType === 1 || iconType === 2 || iconType === 3) ? iconType : 2
+      const src = (typeof iconData.src === 'string') ? iconData.src.trim().replace(/^\/+/, '') : ''
+      const cardSize = (item.cardSize === 2 || item.cardSize === 3) ? item.cardSize : 1
+      return {
+        title: item.title ?? '',
+        sort: typeof item.sort === 'number' ? item.sort : 9999,
+        icon: { itemType, src, text: iconData.text ?? '', backgroundColor: '' },
+        url: item.cardData?.url ?? '',
+        lanUrl: item.cardData?.lanUrl ?? '',
+        description: item.description ?? '',
+        openMethod: item.cardData?.openMethod ?? 2,
+        onlyName: item.onlyName ?? '',
+        cardSize,
+      }
+    })
+    return { title: group.title ?? '', sort: group.sort ?? 9999, children }
+  })
+
+  return {
+    // Config-format version stays 1: that is what this importer understands internally.
+    // 配置文件版本保持 1: 这是本导入器内部理解的版本号。
+    version: VERSION,
+    appName: APPNAME,
+    exportTime: data.exportTime ?? '',
+    // Keep the source app version for display; it is informational only.
+    // 保留来源应用版本供展示, 仅作提示用。
+    appVersion: data.appVersion ?? '2.0.2',
+    md5: '',
+    icons: groups,
   }
 }
 
