@@ -43,8 +43,6 @@ export interface Icon {
   lanUrl: string
   description: string
   openMethod: number
-  /** Card size from upstream v2.0.2 (1 = 1x1, 2 = 1x2, 3 = 2x2) */
-  cardSize?: number
   /**
    * Unique identifier (used together with custom CSS/JS); files exported by older versions do not have this field
    *
@@ -204,7 +202,6 @@ function normalizeUpstreamV2(data: any): JsonStructure {
       const iconType = iconData.type
       const itemType = (iconType === 1 || iconType === 2 || iconType === 3) ? iconType : 2
       const src = (typeof iconData.src === 'string') ? iconData.src.trim().replace(/^\/+/, '') : ''
-      const cardSize = (item.cardSize === 2 || item.cardSize === 3) ? item.cardSize : 1
       return {
         title: item.title ?? '',
         sort: typeof item.sort === 'number' ? item.sort : 9999,
@@ -214,7 +211,6 @@ function normalizeUpstreamV2(data: any): JsonStructure {
         description: item.description ?? '',
         openMethod: item.cardData?.openMethod ?? 2,
         onlyName: item.onlyName ?? '',
-        cardSize,
       }
     })
     return { title: group.title ?? '', sort: group.sort ?? 9999, children }

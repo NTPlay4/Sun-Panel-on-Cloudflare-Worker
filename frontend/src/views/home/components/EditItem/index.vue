@@ -59,17 +59,9 @@ const groupListState = ref<GroupListState>('loading')
 const groupSelectDisabled = computed(() => groupListState.value !== 'ready')
 const groupListFailed = computed(() => groupListState.value === 'failed')
 
-// "More options" collapse area (card background colour / group / unique identifier / card size)
-// 更多选项折叠区 (卡片背景色 / 分组 / 唯一标识 / 卡片尺寸)
+// "More options" collapse area (card background colour / group / unique identifier)
+// 更多选项折叠区 (卡片背景色 / 分组 / 唯一标识)
 const showMoreOptions = ref(false)
-
-// Card size options (upstream v2.0.2 cardSize): 1 = 1x1, 2 = 1x2, 3 = 2x2
-// 卡片尺寸选项 (上游 v2.0.2 cardSize): 1=1x1, 2=1x2, 3=2x2
-const cardSizeOptions = computed(() => [
-  { label: t('iconItem.cardSize1x1'), value: 1 },
-  { label: t('iconItem.cardSize1x2'), value: 2 },
-  { label: t('iconItem.cardSize2x2'), value: 3 },
-])
 
 // Live preview (aligned with upstream: the preview sits above the form and does not scroll with it)
 // 效果预览 (对齐上游: 预览区固定在表单上方, 不随表单滚动)
@@ -84,7 +76,6 @@ const restoreDefault: Panel.Info = {
   description: '',
   openMethod: 2,
   onlyName: '',
-  cardSize: 1,
 }
 
 interface Emit {
@@ -362,7 +353,7 @@ watch(() => props.visible, (newValue) => {
   // 重建模型。icon 做一层浅拷贝: 这里改的背景色只影响弹窗内的预览,
   // 首页卡片要等保存成功后才跟着变 (取消 / 保存失败都不影响它)。
   model.value = props.itemInfo
-    ? { ...restoreDefault, ...props.itemInfo, icon: props.itemInfo.icon ? { ...props.itemInfo.icon } : null }
+    ? { ...props.itemInfo, icon: props.itemInfo.icon ? { ...props.itemInfo.icon } : null }
     : { ...restoreDefault }
   if (props.itemGroupId)
     model.value.itemIconGroupId = props.itemGroupId
@@ -675,7 +666,7 @@ async function loadGroupOptions(): Promise<'ok' | 'failed'> {
         <NCheckbox v-model:checked="showMoreOptions" size="small" class="mb-2">
           {{ $t('iconItem.moreOptions') }}
           <span class="text-xs text-gray-400">
-            ({{ $t('iconItem.cardBackground') }} , {{ $t('iconItem.iconGroup') }} , {{ $t('iconItem.cardSize') }} , {{ $t('iconItem.onlyName') }})
+            ({{ $t('iconItem.cardBackground') }} , {{ $t('iconItem.iconGroup') }} , {{ $t('iconItem.onlyName') }})
           </span>
         </NCheckbox>
 
@@ -721,15 +712,6 @@ async function loadGroupOptions(): Promise<'ok' | 'failed'> {
               </NFormItem>
             </NGridItem>
           </NGrid>
-
-          <!-- Card size (upstream v2.0.2: 1x1 / 1x2 / 2x2) -->
-          <!-- 卡片尺寸 (上游 v2.0.2: 1x1 / 1x2 / 2x2) -->
-          <NFormItem path="cardSize">
-            <template #label>
-              <span class="font-bold">{{ $t('iconItem.cardSize') }}</span>
-            </template>
-            <NSelect v-model:value="model.cardSize" :options="cardSizeOptions" />
-          </NFormItem>
 
           <!-- Unique identifier -->
           <!-- 唯一标识 -->

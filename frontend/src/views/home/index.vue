@@ -303,15 +303,6 @@ function renderMenuIcon(icon: string) {
 }
 
 /**
- * Grid span for a card: 1 = 1x1, 2 = 1x2 (two columns wide), 3 = 2x2 (two columns/two rows).
- * 卡片网格占位: 1=1x1, 2=1x2 (占两列), 3=2x2 (占两列两行)。
- */
-function cardSizeClass(item: Panel.ItemInfo): string {
-  const size = (item.cardSize === 2 || item.cardSize === 3) ? item.cardSize : 1
-  return `card-size-${size}`
-}
-
-/**
  * One "open address" section of the context menu (aligned with upstream v1.8.1):
  * a label line (opens with the item's default open method, tooltip shows that method)
  * above a row of three tiny icon buttons that force a specific open method.
@@ -357,10 +348,17 @@ function renderOpenUrlSection(url: string, labelText: string, tooltipText: strin
 
 function getDropdownMenuOptions(): DropdownMixedOption[] {
   const target = currentRightSelectItem.value
+  // Only a non-empty (trimmed) address counts: a blank LAN address must never surface an "open LAN" entry.
+  // 只有去空白后非空的地址才算数: 内网地址为空时绝不显示「打开内网地址」。
+  const lanUrl = typeof target?.lanUrl === 'string' ? target.lanUrl.trim() : ''
+  const wanUrl = typeof target?.url === 'string' ? target.url.trim() : ''
+  const hasLanUrl = lanUrl !== ''
+  const hasWanUrl = wanUrl !== ''
+
   // Default uses the pre-resolved URL; until the async probe finishes, fall back step by step to avoid /undefined.
   // 默认地址用预先解析好的 URL; 异步探测未完成前逐级回退, 避免 /undefined。
   const preferLan = panelState.networkMode === PanelStateNetworkModeEnum.lan
-  const jumpUrl = currentMenuResolvedUrl.value || ((preferLan ? (target?.lanUrl || target?.url) : (target?.url || target?.lanUrl)) || '')
+  const jumpUrl = currentMenuResolvedUrl.value || ((preferLan ? (lanUrl || wanUrl) : (wanUrl || lanUrl)) || '')
 
   const dropdownMenuOptions: DropdownMixedOption[] = [
     {
@@ -370,25 +368,25 @@ function getDropdownMenuOptions(): DropdownMixedOption[] {
     },
   ]
 
-  // Show the alternative address explicitly, aligned with upstream v2.0.2:
-  // - WAN mode (or auto selection) -> offer the LAN address
-  // - LAN mode -> offer the WAN address
-  // 显式提供另一个地址 (对齐上游 v2.0.2):
-  // - 公网模式 (含自动选择) -> 提供内网地址
-  // - 内网模式 -> 提供外网地址
-  if (target?.lanUrl && panelState.networkMode !== PanelStateNetworkModeEnum.lan) {
+  // Offer the alternative address, aligned with upstream v2.0.2:
+  // - WAN mode (or auto selection) -> LAN entry, only when a LAN address is actually filled in
+  // - LAN mode -> WAN entry, only when a WAN address is actually filled in
+  // 提供另一个地址 (对齐上游 v2.0.2):
+  // - 公网模式 (含自动选择) -> 仅当确实填了内网地址才显示「打开内网地址」
+  // - 内网模式 -> 仅当确实填了外网地址才显示「打开外网地址」
+  if (hasLanUrl && panelState.networkMode !== PanelStateNetworkModeEnum.lan) {
     dropdownMenuOptions.push({
       type: 'render',
       key: 'openLanUrl',
-      render: () => renderOpenUrlSection(target.lanUrl as string, t('panelHome.openLanUrl'), openMethodLabel(target?.openMethod ?? 2)),
+      render: () => renderOpenUrlSection(lanUrl, t('panelHome.openLanUrl'), openMethodLabel(target?.openMethod ?? 2)),
     })
   }
 
-  if (target?.url && panelState.networkMode === PanelStateNetworkModeEnum.lan) {
+  if (hasWanUrl && panelState.networkMode === PanelStateNetworkModeEnum.lan) {
     dropdownMenuOptions.push({
       type: 'render',
       key: 'openWanUrl',
-      render: () => renderOpenUrlSection(target.url as string, t('panelHome.openWanUrl'), openMethodLabel(target?.openMethod ?? 2)),
+      render: () => renderOpenUrlSection(wanUrl, t('panelHome.openWanUrl'), openMethodLabel(target?.openMethod ?? 2)),
     })
   }
 
@@ -626,7 +624,7 @@ function handleAddItem(group?: Pick<ItemGroup, 'id' | 'title'>) {
                   filter=".not-drag"
                   :disabled="!view.group.sortStatus"
                 >
-                  <div v-for="item, index in view.items" :key="item.id ?? index" :title="item.description" :data-only-name="item.onlyName || undefined" :class="cardSizeClass(item)" @contextmenu="(e) => handleContextMenu(e, view.group, item)">
+                  <div v-for="item, index in view.items" :key="item.id ?? index" :title="item.description" :data-only-name="item.onlyName || undefined" @contextmenu="(e) => handleContextMenu(e, view.group, item)">
                     <AppIcon
                       :class="view.group.sortStatus ? 'cursor-move' : 'cursor-pointer'"
                       :item-info="item"
@@ -664,7 +662,7 @@ function handleAddItem(group?: Pick<ItemGroup, 'id' | 'title'>) {
                   filter=".not-drag"
                   :disabled="!view.group.sortStatus"
                 >
-                  <div v-for="item, index in view.items" :key="item.id ?? index" :title="item.description" :data-only-name="item.onlyName || undefined" :class="cardSizeClass(item)" @contextmenu="(e) => handleContextMenu(e, view.group, item)">
+                  <div v-for="item, index in view.items" :key="item.id ?? index" :title="item.description" :data-only-name="item.onlyName || undefined" @contextmenu="(e) => handleContextMenu(e, view.group, item)">
                     <AppIcon
                       :class="view.group.sortStatus ? 'cursor-move' : 'cursor-pointer'"
                       :item-info="item"
@@ -903,17 +901,6 @@ html {
   grid-template-columns: repeat(auto-fill, minmax(75px, 1fr));
   gap: 18px;
 
-}
-
-/* Card size (upstream v2.0.2 cardSize): 1 = 1x1, 2 = 1x2, 3 = 2x2 */
-/* 卡片尺寸 (上游 v2.0.2 cardSize): 1=1x1, 2=1x2, 3=2x2 */
-.card-size-2 {
-  grid-column: span 2;
-}
-
-.card-size-3 {
-  grid-column: span 2;
-  grid-row: span 2;
 }
 
 @media (max-width: 500px) {

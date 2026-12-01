@@ -87,11 +87,12 @@ async function selectBestUrl(lanUrl: string, wanUrl: string, timeout: number): P
  */
 export async function getItemUrl(item: Panel.ItemInfo): Promise<string> {
   const panelState = usePanelState()
-  if (!item.lanUrl)
+  const lanUrl = typeof item.lanUrl === 'string' ? item.lanUrl.trim() : ''
+  if (!lanUrl)
     return item.url
 
   if (panelState.panelConfig.netModeChangeAuto)
-    return await selectBestUrl(item.lanUrl, item.url, panelState.panelConfig.netModeChangeAutoMaxPingMs ?? 200)
+    return await selectBestUrl(lanUrl, item.url, panelState.panelConfig.netModeChangeAutoMaxPingMs ?? 200)
 
-  return (panelState.networkMode === PanelStateNetworkModeEnum.lan ? item.lanUrl : item.url) as string
+  return (panelState.networkMode === PanelStateNetworkModeEnum.lan ? lanUrl : item.url) as string
 }
