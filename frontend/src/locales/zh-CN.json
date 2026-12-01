@@ -134,6 +134,8 @@
       "infoTitle": "文件详情",
       "nothingText": "你还没有上传过任何图片",
       "path": "文件路径",
+      "scanR2": "扫描存储补全图库",
+      "scanDone": "扫描完成：发现 {scanned} 个未登记文件，已补录 {added} 个",
       "setWallpaper": "设置为壁纸",
       "setWallpaperSuccess": "已设置为壁纸",
       "uploadTime": "上传时间"

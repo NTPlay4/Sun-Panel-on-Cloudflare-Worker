@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { NAlert, NButton, NButtonGroup, NCard, NEllipsis, NGrid, NGridItem, NImage, NImageGroup, NSpin, NSwitch, useDialog, useMessage } from 'naive-ui'
 import { onMounted, ref } from 'vue'
-import { cleanUnused, deletes, getList } from '@/api/system/file'
+import { cleanUnused, deletes, getList, scanR2 } from '@/api/system/file'
 import { getStorageSettings, saveStorageSettings } from '@/api/system/setting'
 import { RoundCardModal, SvgIcon } from '@/components/common'
 import { copyToClipboard, timeFormat } from '@/utils/cmn'
@@ -27,6 +27,7 @@ const cleaning = ref(false)
  */
 const autoCleanUnused = ref(true)
 const savingSetting = ref(false)
+const scanning = ref(false)
 const infoModalState = ref<InfoModalState>({
   show: false,
   title: '',
@@ -92,6 +93,42 @@ async function deletesImges(id: number) {
 function handleInfoClick(fileInfo: File.Info) {
   infoModalState.value.fileInfo = fileInfo
   infoModalState.value.show = true
+}
+
+/**
+ * Register images already present in R2 but missing from the D1 file table (e.g. restored from a backup).
+ * Follows the cursor until everything is scanned; each call stays well under the Workers subrequest limit.
+ *
+ * 补录 R2 中已有但 D1 未登记的图片 (例如从备份恢复的图库):
+ * 按 cursor 循环扫完, 单次调用控制在免费版子请求上限内。
+ */
+async function handleScanR2() {
+  scanning.value = true
+  let totalAdded = 0
+  let scanned = 0
+  let cursor: string | undefined
+  try {
+    for (let round = 0; round < 50; round++) {
+      const { code, msg, data } = await scanR2<{ scanned: number; added: number; hasMore: boolean; cursor?: string }>(cursor)
+      if (code !== 0) {
+        reportApiError({ code, msg }, text => ms.error(text), 'common.failed')
+        return
+      }
+      scanned += data?.scanned ?? 0
+      totalAdded += data?.added ?? 0
+      if (!data?.hasMore)
+        break
+      cursor = data.cursor
+    }
+    ms.success(t('apps.uploadsFileManager.scanDone', { scanned, added: totalAdded }))
+    getFileList()
+  }
+  catch (error) {
+    reportThrownError(error, text => ms.error(text), 'common.failed')
+  }
+  finally {
+    scanning.value = false
+  }
 }
 
 // Cleans up unreferenced files: after deleting an item/group its images become orphans (an object in R2 plus a row in the list)
@@ -245,6 +282,13 @@ onMounted(() => {
           </div>
         </div>
       </div>
+
+      <NButton size="small" secondary :loading="scanning" @click="handleScanR2">
+        <template #icon>
+          <SvgIcon icon="material-symbols:gallery-thumbnail-outline" />
+        </template>
+        {{ $t('apps.uploadsFileManager.scanR2') }}
+      </NButton>
 
       <NButton size="small" secondary :loading="cleaning" @click="handleCleanUnused">
         <template #icon>

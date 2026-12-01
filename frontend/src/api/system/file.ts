@@ -23,3 +23,15 @@ export function cleanUnused<T>() {
     url: '/file/cleanUnused',
   })
 }
+
+/**
+ * Registers R2 objects that are missing from the D1 file table (e.g. restored backups)
+ *
+ * 补录 R2 中已有但 D1 没有记录的对象 (例如从备份恢复的图片)
+ */
+export function scanR2<T>(cursor?: string) {
+  return post<T>({
+    url: '/file/scanR2',
+    data: { cursor },
+  })
+}

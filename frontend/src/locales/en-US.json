@@ -134,6 +134,8 @@
       "infoTitle": "File details",
       "nothingText": "You haven't uploaded any images yet.",
       "path": "File path",
+      "scanR2": "Scan storage to complete gallery",
+      "scanDone": "Scan complete: {scanned} unregistered file(s) found, {added} added",
       "setWallpaper": "Set as wallpaper",
       "setWallpaperSuccess": "Wallpaper updated",
       "uploadTime": "Upload time"

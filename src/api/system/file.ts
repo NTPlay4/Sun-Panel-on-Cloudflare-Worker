@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import type { Env } from '../../types'
-import { buildR2Key, contentTypeFromExt, isAllowedExt, isImageExt, r2KeyFromSrc } from '../../utils/file'
+import { buildR2Key, contentTypeFromExt, isAllowedExt, isImageExt, isValidUploadKey, r2KeyFromSrc } from '../../utils/file'
 import { cleanupUploads, normalizeUploadSrc } from '../../utils/uploadRefs'
 import { errorByCode, internalError, success, successData, successList } from '../../utils/response'
 import { REQUEST_BODY_LIMIT, bodyLimit } from '../../utils/bodyLimit'
@@ -165,6 +165,70 @@ app.post('/file/cleanUnused', bodyLimit(REQUEST_BODY_LIMIT.small), authMiddlewar
   )
 
   return successData(c, { checked: results.length, deleted, remaining })
+})
+
+/**
+ * Scan R2 objects and register the ones that look like uploads but have no D1 record.
+ *
+ * Use case: images copied straight into R2 from another Sun-Panel deployment (or restored from a backup) are
+ * served by /uploads/* but invisible to the gallery, which only reads the D1 `file` table.
+ * Only keys matching the shape this service generates are registered, so arbitrary R2 objects are ignored.
+ *
+ * 扫描 R2: 把已存在于 R2、但 D1 没有记录的文件补录进图库。
+ * 场景: 从别的部署/备份直接拷进 R2 的图片能被 /uploads/* 访问, 但图库只读 D1, 所以看不到。
+ * 只补录符合本服务 key 格式的对象, 避免把无关对象塞进图库。
+ */
+const DEFAULT_SCAN_LIMIT = 100
+const MAX_SCAN_LIMIT = 500
+
+app.post('/file/scanR2', bodyLimit(REQUEST_BODY_LIMIT.small), authMiddleware(), async (c) => {
+  const body = await c.req.json<{ limit?: unknown; cursor?: unknown }>().catch(() => null)
+  const limit = typeof body?.limit === 'number' && Number.isFinite(body.limit)
+    ? Math.min(Math.max(Math.floor(body.limit), 1), MAX_SCAN_LIMIT)
+    : DEFAULT_SCAN_LIMIT
+  const cursor = typeof body?.cursor === 'string' && body.cursor ? body.cursor : undefined
+
+  try {
+    const listed = await c.env.FILES.list({ cursor, limit: 1000 })
+    const { results } = await c.env.DB
+      .prepare('SELECT src FROM file')
+      .all<{ src: string }>()
+    const known = new Set(results.map(row => normalizeUploadSrc(row.src)))
+
+    let scanned = 0
+    let added = 0
+    for (const object of listed.objects) {
+      const key = object.key
+      if (!isValidUploadKey(key))
+        continue
+      const ext = key.includes('.') ? key.slice(key.lastIndexOf('.')).toLowerCase() : ''
+      // Gallery only shows images; also skip keys already registered (including soft-deleted rows)
+      // 图库只显示图片; 已登记 (含软删) 的 key 跳过, 不重复补录
+      if (!isImageExt(ext) || known.has(key))
+        continue
+
+      scanned++
+      if (added >= limit)
+        continue
+
+      const fileName = key.slice(key.lastIndexOf('/') + 1)
+      await c.env.DB
+        .prepare('INSERT INTO file (src, file_name, method, ext) VALUES (?, ?, 0, ?)')
+        .bind(`./uploads/${key}`, fileName, ext)
+        .run()
+      added++
+    }
+
+    return successData(c, {
+      scanned,
+      added,
+      hasMore: listed.truncated,
+      cursor: listed.truncated ? listed.cursor : undefined,
+    })
+  }
+  catch (err) {
+    return internalError(c, 1200, 'file/scanR2', err)
+  }
 })
 
 // Delete files (R2 + records)

@@ -43,10 +43,12 @@ export function pingUrl(url: string, attempts = 2, timeout = 200): Promise<numbe
           })
           .catch(() => pingAttempt(i + 1))
       }
-      else if (successfulAttempts > 0)
+      else if (successfulAttempts > 0) {
         resolve(totalLatency / successfulAttempts)
-      else
+      }
+      else {
         reject(new Error('All ping attempts failed'))
+      }
     }
     pingAttempt(0)
   })

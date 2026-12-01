@@ -185,7 +185,7 @@ function handleUploadError() {
         >
           <NButton size="small" type="primary">
             <template #icon>
-              <SvgIcon icon="tabler:file-upload" />
+              <SvgIcon icon="line-md--upload-outline" />
             </template>
             {{ $t('common.upload') }}
           </NButton>

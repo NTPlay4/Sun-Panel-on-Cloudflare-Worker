@@ -53,7 +53,7 @@ const apps = computed<App[]>(() => [
   {
     name: t('apps.uploadsFileManager.appName'),
     componentName: 'UploadFileManager',
-    icon: 'tabler:file-upload',
+    icon: 'material-symbols:gallery-thumbnail-outline',
   },
   {
     name: t('apps.globalSetting.appName'),
