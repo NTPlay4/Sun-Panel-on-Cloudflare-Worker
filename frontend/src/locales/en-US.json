@@ -119,8 +119,8 @@
       "textColorTip": "When empty or white, black/white text is chosen automatically by the card background brightness"
     },
     "uploadsFileManager": {
-      "alertText": "Here you can manage wallpapers and icons you have uploaded.",
-      "appName": "Upload File Management",
+      "alertText": "Manage uploaded wallpapers and icons, or upload new images here.",
+      "appName": "Gallery",
       "autoCleanUnused": "Auto-remove unreferenced images when deleting items/groups",
       "autoCleanUnusedTip": "When off, images are kept for reuse or manual cleanup",
       "cleanUnused": "Clean unused files",

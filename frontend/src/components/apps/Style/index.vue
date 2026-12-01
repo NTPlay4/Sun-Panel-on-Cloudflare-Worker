@@ -201,6 +201,9 @@ function uploadCloud() {
 // Enabling auto selection hides the manual network switch (aligned with upstream v2.0.2)
 // 开启自动选择时隐藏手动内外网切换按钮 (对齐上游 v2.0.2)
 function handleNetModeChangeAutoChange(value: boolean) {
+  // The switch uses :value + @update:value, so the new value must be written back explicitly.
+  // 开关用的是 :value + @update:value, 必须显式写回新值, 否则开关永远停在旧状态。
+  panelState.panelConfig.netModeChangeAuto = value
   panelState.panelConfig.netModeChangeButtonShow = !value
 }
 

@@ -119,8 +119,8 @@
       "textColorTip": "留空或白色时，按卡片背景明暗自动使用黑/白文字"
     },
     "uploadsFileManager": {
-      "alertText": "你可以在这里管理你上传过的壁纸和图标",
-      "appName": "上传文件管理",
+      "alertText": "你可以在这里管理你上传过的壁纸和图标，也可以直接上传新图片",
+      "appName": "图库",
       "autoCleanUnused": "删除项目/分组时自动回收未引用的图片",
       "autoCleanUnusedTip": "关闭后图片会保留，可随时复用或手动清理",
       "cleanUnused": "清理未引用文件",
